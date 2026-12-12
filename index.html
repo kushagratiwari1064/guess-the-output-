@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Guess the Output</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1464;--panel:#27208a;--ink:#fff;--dim:#c3beff;--c:#ffb627;--good:#2ee6a8;--bad:#ff5d8f;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:500 16px 'Bricolage Grotesque',system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:auto;padding:20px 16px 48px}
+h1{font-size:clamp(2.6rem,13vw,4.2rem);font-weight:800;line-height:.95;margin:8px 0 16px;text-shadow:4px 4px 0 var(--c)}
+h2{font-size:1.15rem;margin:24px 0 10px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:12px;background:var(--panel);box-shadow:0 4px 0 #0c0840;padding:12px}
+button:active{transform:translateY(3px);box-shadow:none}
+button:focus-visible{outline:3px solid #fff}
+button:disabled{cursor:default;opacity:.4}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.row>button{flex:1}
+.on{background:var(--c);color:#14103d;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.grid button{aspect-ratio:1;padding:0;font-weight:800}
+.grid .done{background:var(--good);color:#14103d}
+.grid .now{background:var(--c);color:#14103d}
+pre{background:#0c0840;border-top:8px solid var(--c);border-radius:12px;padding:16px;font:500 14px/1.55 'JetBrains Mono',monospace;overflow-x:auto;margin:14px 0}
+.opt{display:block;width:100%;margin-bottom:12px;text-align:left;font-family:'JetBrains Mono',monospace}
+.opt.g{background:var(--good);color:#14103d;opacity:1}
+.opt.b{background:var(--bad);color:#14103d;opacity:1}
+p{color:var(--dim);line-height:1.5;margin:8px 0}
+.bar{height:10px;background:#0c0840;border-radius:9px;overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;background:var(--good)}
+.win{animation:pop .4s}@keyframes pop{50%{transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.win{animation:none}}
+textarea{width:100%;margin:16px 0 8px;padding:12px;border-radius:12px;font:inherit;background:#0c0840;color:var(--ink);border:0}
+.btn{display:block;width:100%;margin-bottom:10px;text-align:center;text-decoration:none;padding:12px;border-radius:12px}
+a.on{box-shadow:0 4px 0 #0c0840}
+</style></head><body><main id="app"></main>
+<script>
+const LANG={java:['Java','#ff8a3d'],c:['C','#4fd8ff'],py:['Python','#ffd93d']};
+const TIERS=['Easy','Medium','Hard','Extra Hard'];
+let S={done:{java:0,c:0,py:0},xp:0,streak:0};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem('gto1')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('gto1',JSON.stringify(S))}catch(e){}};
+let lang='java',tier=0;
+
+function build(lang,L,salt){
+  let seed=salt*104729+L*7919+{java:11,c:23,py:37}[lang];
+  const rnd=()=>{seed=(seed*48271)%2147483647;return seed/2147483647};
+  for(let i=0;i<5;i++)rnd();
+  const R=(a,b)=>a+Math.floor(rnd()*(b-a+1));
+  const py=lang==='py',J=lang==='java';
+  const P=x=>py?`print(${x})`:J?`System.out.println(${x});`:`printf("%d", ${x});`;
+  const D=(n,v)=>py?`${n} = ${v}`:`int ${n} = ${v};`;
+  const A=(n,a)=>py?`${n} = [${a}]`:J?`int[] ${n} = {${a}};`:`int ${n}[] = {${a}};`;
+  const FOR=(i,a,b,body)=>py?[`for ${i} in range(${a}, ${b}):`,...body.map(x=>'    '+x)]:[`for (int ${i} = ${a}; ${i} < ${b}; ${i}++) {`,...body.map(x=>'    '+x),'}'];
+  const IF=(c,a,b)=>py?[`if ${c}:`,'    '+a,...(b?['else:','    '+b]:[])]:[`if (${c}) {`,'    '+a,...(b?['} else {','    '+b]:[]),'}'];
+  const FN=(name,args,body)=>py?[`def ${name}(${args}):`,...body.map(x=>'    '+x)]:[`${J?'static ':''}int ${name}(${args.split(', ').map(x=>'int '+x).join(', ')}) {`,...body.map(x=>'    '+x),'}'];
+  const DIV=py?'//':'/',semi=py?'':';';
+  const arr=n=>Array.from({length:n},()=>R(1,20));
+  const T=[[
+    ()=>{const a=R(2,30),b=R(2,12),c=R(2,12);return{m:[D('a',a),D('b',b),D('c',c),P('a + b * c')],a:a+b*c,h:'* runs before +.'}},
+    ()=>{const a=R(20,99),b=R(3,9);return{m:[D('a',a),D('b',b),P(`a ${DIV} b + a % b`)],a:Math.floor(a/b)+a%b,h:'Integer division drops the decimal part; % gives the remainder.'}},
+    ()=>{const x=R(1,50),y=R(1,50);return{m:[D('x',x),D('y',y),...IF('x > y',P('x - y'),P('x + y'))],a:x>y?x-y:x+y,h:'Only one branch runs.'}},
+    ()=>{const n=R(4,12),k=R(1,9);return{m:[D('s',k),...FOR('i',1,n,['s += i'+semi]),P('s')],a:k+n*(n-1)/2,h:'The upper limit is not included.'}},
+    ()=>{const a=R(2,15),b=R(2,15),c=R(2,6);return{m:[D('x',a),'x += '+b+semi,'x *= '+c+semi,'x -= '+a+semi,P('x')],a:(a+b)*c-a,h:'Update x one line at a time.'}},
+    ()=>{const w=['college','program','compiler','variable','function','keyboard','network'][R(0,6)],i=R(1,w.length-2);return{m:[py?`s = "${w}"`:J?`String s = "${w}";`:`char s[] = "${w}";`,py?`print(s[${i}])`:J?`System.out.println(s.charAt(${i}));`:`printf("%c", s[${i}]);`],a:w[i],alt:[w[i-1],w[i+1],w[0],w[w.length-1],'x','z','q'],h:'Indexing starts at 0.'}}
+  ],[
+    ()=>{const n=R(10,18),k=R(2,4),m=R(6,n-2);let s=0;for(let i=0;i<n;i++){if(i%k==0)continue;if(i>m)break;s+=i}return{m:[D('s',0),...FOR('i',0,n,[...IF(`i % ${k} == 0`,'continue'+semi),...IF(`i > ${m}`,'break'+semi),'s += i'+semi]),P('s')],a:s,h:'continue skips one turn; break ends the loop.'}},
+    ()=>{const a=arr(6),st=R(0,1);let s=0;for(let i=st;i<6;i++)s+=i%2?-a[i]:a[i];return{m:[A('a',a),D('s',0),...FOR('i',st,6,IF('i % 2 == 0','s += a[i]'+semi,'s -= a[i]'+semi)),P('s')],a:s,h:'Even indexes add, odd indexes subtract.'}},
+    ()=>{const n=R(1000,99999);let s=0,x=n;while(x){s=s*1+x%10;x=Math.floor(x/10)}return{m:[D('n',n),D('s',0),py?'while n > 0:':'while (n > 0) {','    s += n % 10'+semi,`    n ${DIV}= 10`.replace('//=','//=')+semi,...(py?[]:['}']),P('s')],a:s,h:'The loop adds the digits.'}},
+    ()=>{const n=R(5,9),k=R(2,3);let c=0;for(let i=0;i<n;i++)for(let j=0;j<i;j++)if((i+j)%k==0)c++;return{m:[D('c',0),...FOR('i',0,n,FOR('j',0,'i',IF(`(i + j) % ${k} == 0`,'c += 1'+semi))),P('c')],a:c,h:'Trace the inner loop for each i.'}},
+    ()=>{const n=R(4,7),k=R(1,6);const f=x=>x<=1?k:x*f(x-1);return{f:FN('f','n',[...IF('n <= 1','return '+k+semi),'return n * f(n - 1)'+semi]),m:[P(`f(${n})`)],a:f(n),h:'Expand the recursion down to the base case.'}},
+    ()=>{const x=R(3,30),k=R(2,5);if(py){const a=arr(7),p=R(1,3);return{m:[A('a',a),`print(sum(a[${p}::2]) + a[-${k}])`],a:a.filter((v,i)=>i>=p&&(i-p)%2==0).reduce((s,v)=>s+v)+a[7-k],h:'a[p::2] takes every second item from p.'}}return{m:[D('x',x),D('y','x++'),D('z','++x'),P(`y * ${k} + z`)],a:x*k+x+2,h:'x++ gives the old value; ++x gives the new one.'}}
+  ],[
+    ()=>{const n=R(5,8),k=R(1,4);const f=x=>x<2?x+1:f(x-1)+f(x-2)+k;return{f:FN('f','n',[...IF('n < 2','return n + 1'+semi),`return f(n - 1) + f(n - 2) + ${k}`+semi]),m:[P(`f(${n})`)],a:f(n),h:'Build the values from f(0) upward.'}},
+    ()=>{const a=R(5,60),b=R(5,60),c=R(5,60),s=R(1,3);return{m:[D('a',a),D('b',b),D('c',c),P(`a << ${s} ^ b & c | ${s}`)],a:(a<<s)^(b&c)|s,h:'Order: shift, then &, then ^, then |.'}},
+    ()=>{const s=R(1,20),k=R(2,9),n=R(3,6);const v=s+k*n*(n+1)/2;
+      const f=py?['def f(i, box=[]):',`    box.append(i * ${k})`,`    return sum(box) + ${s}`]:J?[`static int total = ${s};`,'static int f(int i) {',`    total += i * ${k};`,'    return total;','}']:['int f(int i) {',`    static int total = ${s};`,`    total += i * ${k};`,'    return total;','}'];
+      return{f,m:[...FOR('i',1,n,['f(i)'+semi]),P(`f(${n})`)],a:v,h:'The value is remembered between calls.'}},
+    ()=>{const a=arr(6),k=R(2,4),b=[...a];for(let i=1;i<6;i++)b[i]=(b[i]+b[i-1])%(k*10);return{m:[A('a',a),...FOR('i',1,6,[`a[i] = (a[i] + a[i - 1]) % ${k*10}`+semi]),P(`a[5] + a[${k}]`)],a:b[5]+b[k],h:'Each step uses the already updated previous item.'}},
+    ()=>{const x=R(5,40),y=R(5,40),k=R(3,15);const f=py?['def f(x, a):',`    x += ${k}`,'    a[0] += x']:[`${J?'static ':''}void f(int x, ${J?'int[] a':'int a[]'}) {`,`    x += ${k};`,'    a[0] += x;','}'];return{f,m:[D('x',x),A('a',y),'f(x, a)'+semi,P('x + a[0]')],a:x+y+x+k,h:'The number is copied; the array is shared.'}}
+  ],[
+    ()=>{const a=[0,1,2,3,4,5];for(let i=5;i;i--){const j=R(0,i);[a[i],a[j]]=[a[j],a[i]]}const b=[...a];for(let i=0;i<6;i++)b[i]=b[b[i]];return{m:[A('a',a),...FOR('i',0,6,['a[i] = a[a[i]]'+semi]),P('a[0] * 100 + a[3] * 10 + a[5]')],a:b[0]*100+b[3]*10+b[5],h:'The array changes while you read it.'}},
+    ()=>{const n=R(20,70),k=R(1,5);const f=x=>x<=1?k:f(Math.floor(x/2))+f(Math.floor(x/3))+x%4;return{f:FN('g','n',[...IF('n <= 1','return '+k+semi),`return g(n ${DIV} 2) + g(n ${DIV} 3) + n % 4`+semi]),m:[P(`g(${n})`)],a:f(n),h:'Draw the call tree and reuse repeated values.'}},
+    ()=>{const n=R(4,6),m=R(3,5),q=[97,101,103][R(0,2)];let s=1;for(let i=0;i<n;i++)for(let j=0;j<m;j++)s=(s*3+(i^j))%q;return{m:[D('s',1),...FOR('i',0,n,FOR('j',0,m,[`s = (s * 3 + (i ^ j)) % ${q}`+semi])),P('s')],a:s,h:'^ is XOR, not power.'}},
+    ()=>{const n=R(5,11),k=R(2,9);let s=0;for(let i=0;i<n;i++){const r=i%4;if(r==0)s+=k+2+1;else if(r==1)s+=2+1;else if(r==2)s+=1;else s-=1}
+      if(py){let t=0;for(let i=0;i<n;i++){const r=i%4;t+=(r<3?r*k:100)+1}return{m:['s = 0',`for i in range(${n}):`,'    for j in range(3):','        if j == i % 4:',`            s += j * ${k}`,'            break','    else:','        s += 100','    s += 1','print(s)'],a:t,h:'for-else runs only when there is no break.'}}
+      return{m:[D('s',0),...FOR('i',0,n,['switch (i % 4) {',`    case 0: s += ${k};`,'    case 1: s += 2;','    case 2: s += 1; break;','    default: s -= 1;','}']),P('s')],a:s,h:'Without break, a case falls into the next one.'}},
+    ()=>{const a=R(2,30),b=R(2,30),c=R(2,30);
+      if(py)return{m:[D('a',a),D('b',b),D('c',c),'x = (a > b and b) or c','y = 0 or a and c','print(x * 100 + y)'],a:(a>b?b:c)*100+c,h:'and / or return one of the operands.'};
+      let z=c,s=0;if(a>b||++z>c)s+=z;if(a<b&&++z>c)s+=z*2;return{m:[D('a',a),D('b',b),D('c',c),D('s',0),...IF('a > b || ++c > '+c,'s += c;'),...IF('a < b && ++c > '+c,'s += c * 2;'),P('s')],a:s,h:'|| and && may skip the right side completely.'}}
+  ]][Math.floor((L-1)/50)];
+  const q=T[(L-1)%T.length]();
+  const f=q.f||[];
+  const code=py?[...f,...q.m]:J?['public class Main {',...f.map(x=>'    '+x),'    public static void main(String[] args) {',...q.m.map(x=>'        '+x),'    }','}']:['#include <stdio.h>','',...f,'int main() {',...q.m.map(x=>'    '+x),'    return 0;','}'];
+  const set=new Set([String(q.a)]);
+  const pool=q.alt||[q.a+1,q.a-1,q.a+R(2,6),q.a-R(2,6),q.a*2,q.a+10];
+  while(set.size<4&&pool.length)set.add(String(pool.splice(R(0,pool.length-1),1)[0]));
+  for(let n=7;set.size<4;n++)set.add(String(q.a+n));
+  return{code:code.join('\n'),ans:String(q.a),hint:q.h,opts:[...set].sort(()=>Math.random()-.5)};
+}
+
+const cache={};
+function gen(lang,L,salt){
+  const c=cache[lang]=cache[lang]||[];
+  while(c.length<L){let salt=0,q;do q=build(lang,c.length+1,salt++);while(c.some(x=>x.code===q.code));c.push(q)}
+  const q=c[L-1];return{...q,opts:[...q.opts].sort(()=>Math.random()-.5)};
+}
+
+const CACHE={};
+function make(lang,L){
+  const c=CACHE[lang]||(CACHE[lang]={list:[],seen:new Set()});
+  while(c.list.length<L){let q,n=0;do q=gen(lang,c.list.length+1,n++);while(c.seen.has(q.code)&&n<50);c.seen.add(q.code);c.list.push(q)}
+  const q=c.list[L-1];return{...q,opts:[...q.opts].sort(()=>Math.random()-.5)};
+}
+
+const app=document.getElementById('app');
+const el=(tag,text,cls,fn,parent=app)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;parent.appendChild(e);return e};
+const theme=()=>document.documentElement.style.setProperty('--c',LANG[lang][1]);
+
+function home(){
+  theme();app.innerHTML='';scrollTo(0,0);
+  el('h1','Guess the Output');
+  el('p',`XP ${S.xp}, streak ${S.streak}. Read the code, pick what it prints.`);
+  const tabs=el('div','','row');
+  for(const k in LANG)el('button',LANG[k][0],k===lang?'on':'',()=>{lang=k;tier=Math.min(3,Math.floor(S.done[k]/50));home()},tabs);
+  const d=S.done[lang];
+  el('i','','',null,el('div','','bar')).style.width=d/2+'%';
+  el('p',`${d} of 200 levels cleared`);
+  const t=el('div','','row');
+  TIERS.forEach((n,i)=>el('button',n,i===tier?'on':'',()=>{tier=i;home()},t));
+  el('h2',`Levels ${tier*50+1} to ${tier*50+50}`);
+  const g=el('div','','grid');
+  for(let L=tier*50+1;L<=tier*50+50;L++)el('button',L,L<=d?'done':L===d+1?'now':'',()=>play(L),g).disabled=L>d+1;
+  el('h2','');
+  el('button','Share my score','',share);
+  const box=el('div','');box.id='share';
+}
+
+async function share(){
+  const link=location.protocol.startsWith('http')?' '+location.href.split('#')[0]:'';
+  const text=`I cleared ${S.done.java+S.done.c+S.done.py}/600 levels in Guess the Output. Can you beat me?${link}`;
+  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
+  const box=document.getElementById('share');box.innerHTML='';
+  const t=el('textarea',text,'',null,box);t.readOnly=true;t.rows=4;
+  const w=el('a','Send on WhatsApp','btn on',null,box);w.href='https://wa.me/?text='+encodeURIComponent(text);w.target='_blank';w.rel='noopener';
+  const c=el('button','Copy message','btn',async()=>{let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){t.select();try{ok=document.execCommand('copy')}catch(x){}}c.textContent=ok?'Copied':'Long-press the text to copy'},box);
+  box.scrollIntoView({block:'nearest'});
+}
+
+function play(L){
+  theme();app.innerHTML='';scrollTo(0,0);
+  const q=make(lang,L);
+  const top=el('div','','row');
+  el('button','Back','',home,top);
+  el('h2',`${LANG[lang][0]} level ${L}, ${TIERS[Math.floor((L-1)/50)]}`,'',null,top);
+  el('pre',q.code);
+  const btns=q.opts.map(o=>el('button',o,'opt',()=>pick(o)));
+  const out=el('div','');
+  function pick(o){
+    const ok=o===q.ans;
+    btns.forEach(b=>{b.disabled=true;if(b.textContent===o)b.className='opt '+(ok?'g win':'b')});
+    if(ok){
+      if(L>S.done[lang]){S.done[lang]=L;S.xp+=10*(Math.floor((L-1)/50)+1);S.streak++}
+      el('p','Correct! '+q.hint,'',null,out);
+      el('button',L<200?'Next level':'All 200 cleared, go home','opt on',()=>{if(L<200){tier=Math.floor(L/50);play(L+1)}else home()},out);
+    }else{
+      S.streak=0;
+      el('p','Not quite. Hint: '+q.hint,'',null,out);
+      el('button','Try again','opt on',()=>play(L),out);
+    }
+    save();out.scrollIntoView({block:'nearest'});
+  }
+}
+home();
+</script></body></html>
